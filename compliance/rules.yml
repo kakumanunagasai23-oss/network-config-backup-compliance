@@ -1,0 +1,119 @@
+# Compliance rules, loosely based on common Cisco hardening guides.
+# Rule types:
+#   must_contain              a line matching "pattern" must exist
+#   must_not_contain          no line may match "pattern"
+#   section_must_contain      every section whose header matches "section"
+#                             must have a child line matching "pattern"
+#   section_must_not_contain  no child line in those sections may match "pattern"
+# Optional: platforms: [ios] or [nxos]  (default: all)
+rules:
+  - id: SEC-001
+    description: Passwords are encrypted in the config
+    type: must_contain
+    pattern: '^service password-encryption'
+    severity: high
+    platforms: [ios]
+
+  - id: SEC-002
+    description: Enable secret is used, not enable password
+    type: must_contain
+    pattern: '^enable secret '
+    severity: high
+    platforms: [ios]
+
+  - id: SEC-003
+    description: No plain-text enable password
+    type: must_not_contain
+    pattern: '^enable password '
+    severity: high
+    platforms: [ios]
+
+  - id: SEC-004
+    description: AAA is enabled
+    type: must_contain
+    pattern: '^aaa new-model'
+    severity: medium
+    platforms: [ios]
+
+  - id: SEC-005
+    description: SSH version 2 only
+    type: must_contain
+    pattern: '^ip ssh version 2'
+    severity: high
+    platforms: [ios]
+
+  - id: SEC-006
+    description: VTY lines allow SSH only (no Telnet)
+    type: section_must_contain
+    section: '^line vty'
+    pattern: '^transport input ssh$'
+    severity: high
+    platforms: [ios]
+
+  - id: SEC-007
+    description: VTY lines are protected by an access-class ACL
+    type: section_must_contain
+    section: '^line vty'
+    pattern: '^access-class \S+ in'
+    severity: medium
+    platforms: [ios]
+
+  - id: SEC-008
+    description: VTY sessions time out (no exec-timeout 0 0)
+    type: section_must_not_contain
+    section: '^line (vty|con)'
+    pattern: '^exec-timeout 0( 0)?$'
+    severity: medium
+    platforms: [ios]
+
+  - id: SEC-009
+    description: HTTP server is disabled
+    type: must_not_contain
+    pattern: '^ip http server'
+    severity: medium
+    platforms: [ios]
+
+  - id: SEC-010
+    description: No default SNMP communities (public / private)
+    type: must_not_contain
+    pattern: '^snmp-server community (public|private)\b'
+    severity: high
+
+  - id: SEC-011
+    description: IP source routing is disabled
+    type: must_contain
+    pattern: '^no ip source-route'
+    severity: low
+    platforms: [ios]
+
+  - id: SEC-012
+    description: A login banner is set
+    type: must_contain
+    pattern: '^banner (login|motd)'
+    severity: low
+
+  - id: OPS-001
+    description: NTP server is set
+    type: must_contain
+    pattern: '^ntp server \S+'
+    severity: medium
+
+  - id: OPS-002
+    description: Remote syslog server is set
+    type: must_contain
+    pattern: '^logging (host|server) \S+'
+    severity: medium
+
+  - id: OPS-003
+    description: Log messages carry timestamps
+    type: must_contain
+    pattern: '^service timestamps log datetime'
+    severity: low
+    platforms: [ios]
+
+  - id: NXOS-001
+    description: Telnet feature is not enabled on NX-OS
+    type: must_not_contain
+    pattern: '^feature telnet'
+    severity: high
+    platforms: [nxos]

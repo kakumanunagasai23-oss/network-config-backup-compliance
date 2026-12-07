@@ -1,0 +1,9 @@
+ansible_connection: ansible.netcommon.network_cli
+ansible_user: "{{ lookup('env', 'NET_USER') | default('labadmin', true) }}"
+# Never commit a real password. Export NET_PASS, or use ansible-vault.
+ansible_password: "{{ lookup('env', 'NET_PASS') }}"
+ansible_become: true
+ansible_become_method: enable
+
+backup_root: "{{ playbook_dir }}/../backups"
+report_root: "{{ playbook_dir }}/../reports"

@@ -1,0 +1,26 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install tools
+        run: pip install ansible-core pytest pyyaml
+      - name: Install Ansible collections
+        run: ansible-galaxy collection install -r requirements.yml
+      - name: Unit tests for the compliance engine
+        run: pytest -q
+      - name: Syntax check the playbooks
+        run: |
+          ansible-playbook playbooks/backup.yml --syntax-check
+          ansible-playbook playbooks/compliance.yml --syntax-check
+      - name: Run the compliance check on the sample configs
+        run: ansible-playbook playbooks/compliance.yml -e config_dir=$GITHUB_WORKSPACE/sample_configs

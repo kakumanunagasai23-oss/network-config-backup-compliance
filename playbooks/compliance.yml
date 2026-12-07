@@ -1,0 +1,74 @@
+---
+# Check saved configs against the rules in compliance/rules.yml.
+# Runs on your machine only, so it works without any devices:
+#   ansible-playbook playbooks/compliance.yml -e config_dir=sample_configs
+# After a real backup, point it at the backups instead (the default).
+- name: Check configurations against the compliance rules
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars:
+    config_dir: "{{ playbook_dir }}/../backups"
+    rules_file: "{{ playbook_dir }}/../compliance/rules.yml"
+    report_root: "{{ playbook_dir }}/../reports"
+    fail_on_violation: false
+
+  tasks:
+    - name: Load the rules
+      ansible.builtin.include_vars:
+        file: "{{ rules_file }}"
+        name: rules
+
+    - name: Find config files (latest.cfg per device, or any *.cfg)
+      ansible.builtin.find:
+        paths: "{{ config_dir }}"
+        patterns: ["latest.cfg", "*.cfg"]
+        recurse: true
+      register: found
+
+    - name: Pick one file per device
+      ansible.builtin.set_fact:
+        config_files: "{{ found.files | map(attribute='path') | pick_device_configs }}"
+
+    - name: Run the checks
+      ansible.builtin.set_fact:
+        results: >-
+          {{ results | default([]) + [
+               lookup('ansible.builtin.file', item.value)
+               | check_compliance(rules.rules, hostname=item.key)
+             ] }}
+      loop: "{{ config_files | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+
+    - name: Make the reports folder
+      ansible.builtin.file:
+        path: "{{ report_root }}"
+        state: directory
+        mode: "0755"
+
+    - name: Write the JSON report
+      ansible.builtin.copy:
+        content: "{{ results | to_nice_json }}"
+        dest: "{{ report_root }}/compliance_report.json"
+        mode: "0644"
+
+    - name: Write the Markdown report
+      ansible.builtin.copy:
+        content: "{{ results | compliance_markdown }}"
+        dest: "{{ report_root }}/compliance_report.md"
+        mode: "0644"
+
+    - name: Show the summary
+      ansible.builtin.debug:
+        msg: "{{ item.hostname }}: {{ item.passed }}/{{ item.total }} checks passed ({{ item.score }}%)"
+      loop: "{{ results }}"
+      loop_control:
+        label: "{{ item.hostname }}"
+
+    - name: Fail the run if any device has a violation (for CI or cron)
+      ansible.builtin.assert:
+        that: results | selectattr('failed', 'gt', 0) | list | length == 0
+        fail_msg: "Compliance violations found. See reports/compliance_report.md"
+      when: fail_on_violation | bool

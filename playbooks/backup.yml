@@ -1,0 +1,40 @@
+---
+# Pull the running config from every device and save a dated copy.
+# Run:  ansible-playbook playbooks/backup.yml
+- name: Back up running configurations
+  hosts: network
+  gather_facts: false
+
+  vars:
+    stamp: "{{ lookup('pipe', 'date +%Y-%m-%d_%H%M') }}"
+
+  tasks:
+    - name: Make a backup folder for this device
+      ansible.builtin.file:
+        path: "{{ backup_root }}/{{ inventory_hostname }}"
+        state: directory
+        mode: "0750"
+      delegate_to: localhost
+
+    - name: Back up IOS / IOS-XE running config
+      cisco.ios.ios_config:
+        backup: true
+        backup_options:
+          dir_path: "{{ backup_root }}/{{ inventory_hostname }}"
+          filename: "{{ inventory_hostname }}_{{ stamp }}.cfg"
+      when: ansible_network_os == 'cisco.ios.ios'
+
+    - name: Back up NX-OS running config
+      cisco.nxos.nxos_config:
+        backup: true
+        backup_options:
+          dir_path: "{{ backup_root }}/{{ inventory_hostname }}"
+          filename: "{{ inventory_hostname }}_{{ stamp }}.cfg"
+      when: ansible_network_os == 'cisco.nxos.nxos'
+
+    - name: Keep a "latest" copy for the compliance check
+      ansible.builtin.copy:
+        src: "{{ backup_root }}/{{ inventory_hostname }}/{{ inventory_hostname }}_{{ stamp }}.cfg"
+        dest: "{{ backup_root }}/{{ inventory_hostname }}/latest.cfg"
+        mode: "0640"
+      delegate_to: localhost
